@@ -14,7 +14,7 @@ from serve.service import WRAP_SOFT_MAX, Service
 from serve.util.text import ByteTokenizer
 
 ROOT = Path(__file__).resolve().parents[2]
-CTX = 16384
+CTX = 2048                                  # small: a run to the context is one pass of a few thousand tokens
 
 
 class WindowEngine(MockEngine):
@@ -100,12 +100,22 @@ class BudgetWrap(unittest.TestCase):
             self.assertGreaterEqual(len(prompt) - len(held), 0, "the next prompt is shorter than the engine's state")
             self.assertEqual(prompt[:len(held)], held, "the next prompt extends what the engine holds")
 
+    def thinking(self, msg):
+        """The model's thinking, without the server's closing text: the bare close's newline or the wrap-up sentence."""
+        said = msg["reasoning_content"]
+        wrap, close = self.svc.dialect.reasoning_wrap_up, self.svc.dialect.reasoning_close
+        if wrap and wrap.endswith(close):
+            kept = wrap[:-len(close)] + "\n"          # the sentence, plus the close's newline the reply keeps
+            if said.endswith(kept):
+                return said[:-len(kept)]
+        return said[:-1] if said.endswith("\n") else said
+
     def test_the_first_pass_stops_on_the_budget_token(self):
         self.start(WindowEngine)
         code, b = self.chat(max_tokens=300)                     # answer room auto: budget 150, not a window multiple
         self.assertEqual(code, 200, b)
         msg = b["choices"][0]["message"]
-        self.assertEqual(msg["reasoning_content"], WindowEngine.THOUGHT[:150] + "\n")
+        self.assertEqual(self.thinking(msg), WindowEngine.THOUGHT[:150])
         self.assertEqual(msg["content"], WindowEngine.ANSWER)
         self.assertEqual(len(self.engine.passes[0][1]) - len(self.engine.passes[0][0]), 150, "the pass was capped")
         self.assert_extends()
@@ -114,7 +124,7 @@ class BudgetWrap(unittest.TestCase):
         # no max_tokens: the engine clips the cap to the context's room, the budget follows the clipped cap, and the
         # pass the budget does not cap stops at the end of its window with every written token kept
         self.start(WindowEngine)
-        self.engine.THOUGHT = WindowEngine.THOUGHT * 20
+        self.engine.THOUGHT = WindowEngine.THOUGHT * 5
         code, b = self.chat()
         self.assertEqual(code, 200, b)
         msg = b["choices"][0]["message"]
@@ -138,7 +148,7 @@ class BudgetWrap(unittest.TestCase):
     def test_a_small_answer_room_is_not_spent_on_the_window(self):
         # a fixed answer room smaller than what a soft stop may keep: the wrap stops at the budget
         self.start(WindowEngine)
-        self.engine.THOUGHT = WindowEngine.THOUGHT * 20
+        self.engine.THOUGHT = WindowEngine.THOUGHT * 5
         self.engine.WINDOW = 50
         self.svc.answer_room = 40
         code, b = self.chat()
@@ -150,18 +160,18 @@ class BudgetWrap(unittest.TestCase):
 
     def test_a_soft_wrap_keeps_at_most_its_bound_past_the_budget(self):
         self.start(WindowEngine)
-        self.engine.THOUGHT = WindowEngine.THOUGHT * 20
+        self.engine.THOUGHT = WindowEngine.THOUGHT * 5
         self.engine.WINDOW = 80                                 # an engine that stops only after many tokens
         code, b = self.chat()
         self.assertEqual(code, 200, b)
         msg = b["choices"][0]["message"]
-        budget, kept = self.clipped_budget(), len(msg["reasoning_content"]) - 1
+        budget, kept = self.clipped_budget(), len(self.thinking(msg))
         self.assertTrue(budget < kept <= budget + WRAP_SOFT_MAX, (budget, kept))
         self.assertEqual(msg["content"], WindowEngine.ANSWER)
 
     def test_soft_stops_need_no_live_tracker(self):
         self.start(WindowEngine)
-        self.engine.THOUGHT = WindowEngine.THOUGHT * 20
+        self.engine.THOUGHT = WindowEngine.THOUGHT * 5
         events = list(self.svc.run(PromptText(self.svc.tok, self.svc.render_text(
             [{"role": "user", "content": "two plus two?"}], None, {})[0], clip=True), True, None, CTX - CTX_SLACK, {},
             threading.Event()))
@@ -170,7 +180,7 @@ class BudgetWrap(unittest.TestCase):
 
     def test_without_stop_soon_the_clipped_cap_still_answers(self):
         self.start(HardEngine)
-        self.engine.THOUGHT = WindowEngine.THOUGHT * 20
+        self.engine.THOUGHT = WindowEngine.THOUGHT * 5
         code, b = self.chat()
         self.assertEqual(code, 200, b)
         self.assertEqual(b["choices"][0]["message"]["content"], WindowEngine.ANSWER)
