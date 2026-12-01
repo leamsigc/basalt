@@ -2,21 +2,25 @@
   "version": 2,
   "models": [
     {
-      "model": "/models/Qwen3.8-FN-UD-IQ3_XXS.basalt",
-      "alias": "Qwen3.8-Flash-Next UD-IQ3_XXS",
+      "model": "/models/Inkling-2-Mini-NVFP4-DQ8.basalt",
+      "alias": "Inkling-2-Mini",
       "gpu": "0",
-      "parallel": 1,
-      "vision": "dynamic"
+      "parallel": 8,
+      "vision": "dynamic",
+      "reasoning-effort": "low",
+      "reasoning-budget-tokens": 0,
+      "temperature": 1.0,
+      "top-p": 1.0,
+      "top-k": 0,
+      "min-p": 0.0
     }
   ],
   "engine": {
-    "max-context": 262144,
-    "kv": "int8",
-    "resident-experts": true,
+    "max-context": 131072,
+    "kv": "fp8",
     "ram-reserve-mib": 2048,
-    "prefill-cpu-share": 0.3,
-    "pool-affinity": "p-cores",
-    "relaxed-drafting": 0.2
+    "checkpoint-pool-mib": 2048,
+    "fit-max-tokens": true
   },
   "server": {
     "port": 8080,

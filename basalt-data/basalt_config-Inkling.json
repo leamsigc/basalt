@@ -3,9 +3,9 @@
   "models": [
     {
       "model": "/models/Inkling-2-Mini-NVFP4-DQ8.basalt",
-      "alias": "Qwen3.8-Flash-Next UD-IQ3_XXS",
+      "alias": "Inkling-2-Mini",
       "gpu": "0",
-      "parallel": 1,
+      "parallel": 8,
       "vision": "dynamic",
       "reasoning-effort": "low",
       "reasoning-budget-tokens": 0,
@@ -16,9 +16,10 @@
     }
   ],
   "engine": {
-    "max-context": 262144,
+    "max-context": 131072,
     "kv": "fp8",
     "ram-reserve-mib": 2048,
+    "checkpoint-pool-mib": 2048,
     "fit-max-tokens": true
   },
   "server": {
