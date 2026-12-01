@@ -17,7 +17,8 @@
   ],
   "engine": {
     "max-context": 131072,
-    "kv": "fp8",
+    "kv": "nvfp4",
+    "vram-reserve-mib": 512,
     "ram-reserve-mib": 2048,
     "checkpoint-pool-mib": 2048,
     "conversation-cache-mib": 6144,
