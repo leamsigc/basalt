@@ -5,7 +5,7 @@
       "model": "/models/Inkling-2-Mini-NVFP4-MX8.basalt",
       "alias": "Inkling-2-Mini",
       "gpu": "0",
-      "parallel": 8,
+      "parallel": 3,
       "vision": "dynamic",
       "reasoning-effort": "low",
       "reasoning-budget-tokens": 0,
@@ -20,6 +20,7 @@
     "kv": "fp8",
     "ram-reserve-mib": 2048,
     "checkpoint-pool-mib": 2048,
+    "conversation-cache-mib": 6144,
     "fit-max-tokens": true
   },
   "server": {
