@@ -2,7 +2,7 @@
   "version": 2,
   "models": [
     {
-      "model": "/models/Inkling-2-Mini-NVFP4-DQ8.basalt",
+      "model": "/models/Inkling-2-Mini-NVFP4-MX8.basalt",
       "alias": "Inkling-2-Mini",
       "gpu": "0",
       "parallel": 8,
