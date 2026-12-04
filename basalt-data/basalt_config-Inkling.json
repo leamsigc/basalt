@@ -5,7 +5,7 @@
       "model": "/models/Inkling-2-Mini-NVFP4-MX8.basalt",
       "alias": "Inkling-2-Mini",
       "gpu": "0",
-      "parallel": 3,
+      "max-running": 3,
       "vision": "dynamic",
       "reasoning-effort": "low",
       "reasoning-budget-tokens": 0,
