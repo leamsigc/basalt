@@ -242,6 +242,31 @@ class Router:
         startup = {"startup": self.registry.status()} if self.registry is not None else {}
         return {**m, "models": self.models(), "swap": self.swap_status(), **startup}
 
+    def prom_snapshot(self, svc) -> dict:
+        """Prometheus snapshot for `svc`, summing engine-scoped counters across pooled replicas."""
+        snap = svc.prom_snapshot()
+        if svc not in self.pools:
+            return snap
+        snaps = [snap, *(r.prom_snapshot() for r in self.pools[svc][1:])]
+        lookups = [s["expert_lookups"] for s in snaps if isinstance(s.get("expert_lookups"), dict)]
+        if lookups:
+            snap["expert_lookups"] = {k: sum(x.get(k, 0) for x in lookups) for k in ("vram", "peer", "ram", "ssd")}
+        acc = [s["accept_pos"] for s in snaps if s.get("accept_pos")]
+        if acc:
+            n = max(len(x) for x in acc)
+            snap["accept_pos"] = [
+                (sum(x[j][0] for x in acc if j < len(x)), sum(x[j][1] for x in acc if j < len(x)))
+                for j in range(n)
+            ]
+        ct = [s["conversation_totals"] for s in snaps if isinstance(s.get("conversation_totals"), dict)]
+        if ct:
+            snap["conversation_totals"] = {
+                "restores": sum(x.get("restores", 0) for x in ct),
+                "restored_tokens": sum(x.get("restored_tokens", 0) for x in ct),
+                "restored_ms": sum(x.get("restored_ms", 0.0) for x in ct),
+            }
+        return snap
+
     def join(self, svc, *, generation: bool = False, session: str | None = None, prefix: str = "") -> Turn:
         """Take a turn for a model. Select the generation replica when the turn is granted."""
         key = hashlib.blake2b(session.encode("utf-8", "surrogatepass"), digest_size=16).digest() if (
@@ -492,7 +517,7 @@ class Router:
                 if best[0]:
                     preferred = candidate
             turn.replica = least
-            if preferred is not None and self.in_flight[preferred] < self.in_flight[least] + 2:
+            if preferred is not None and self._affinity_takes(preferred, least):
                 turn.replica = preferred
             if turn.session:
                 sessions[turn.session] = turn.replica
@@ -507,6 +532,19 @@ class Router:
             self.in_flight[turn.replica] += 1
         turn.state = GRANTED
         self.running += bool(turn.holds)
+
+    def _affinity_takes(self, preferred, least) -> bool:
+        """Whether the replica a session or a prompt head prefers takes the turn from the least loaded one. It does
+        while it has a free slot; once it is full the turn goes to a sibling with room, and only when every replica
+        is full does the queue on the warm cache keep the turn."""
+        if self.in_flight[preferred] < self._replica_slots(preferred):
+            return True
+        return self.in_flight[least] >= self._replica_slots(least)
+
+    def _replica_slots(self, replica) -> int:
+        """The slots a replica generates at once, as its engine reports them; one until it says otherwise."""
+        batch = getattr(getattr(replica, "engine", None), "batch", 0)
+        return batch if isinstance(batch, int) and batch > 0 else 1
 
     def _grant_batch(self, svc) -> None:
         """Every queued request for `svc` goes now. Caller holds the lock."""

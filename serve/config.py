@@ -608,9 +608,10 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--alias", help="the model name the API reports (default: the name stored in the model file)")
     ap.add_argument("--max-running", type=running_count, metavar="N",
                     help="the most requests that run at once, "
-                         f"1..{RUNNING_MAX} (default: the model's most); the rest queue and are admitted as the pool has "
-                         "room, beside one conversation of the whole --max-context that the pool always holds. With "
-                         "--no-kv-pool: the slots, each with the whole context's cache. A model of one slot refuses it")
+                         f"1..{RUNNING_MAX} (default 1); the rest queue and are admitted as the pool has room, beside one "
+                         "conversation of the whole --max-context that the pool always holds. The batch windows are sized "
+                         "for N at start, so more costs more memory. With --no-kv-pool: the slots, each with the whole "
+                         "context's cache. A model of one slot refuses it")
     ap.add_argument("--kv-pool", action=argparse.BooleanOptionalAction, default=True,
                     help="back every slot's KV cells from one pool as its conversation grows (on by default, for a model "
                          "that has one); --no-kv-pool gives each slot its own KV for the whole --max-context, fixed at "
@@ -673,6 +674,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="also answer to this Host name (repeatable; \"*\" turns the check off)")
     ap.add_argument("--cors-origin", action="append", default=[], metavar="ORIGIN",
                     help="let web pages from this origin use /v1/* (repeatable)")
+    ap.add_argument("--session-headers", default="", metavar="NAMES",
+                    help="comma-separated HTTP header names prepended to the session-id lookup order")
     ap.add_argument("--max-payload-mib", type=int, default=256, metavar="MIB",
                     help="the largest request body the server reads, in MiB; a bigger one gets a 413 (default 256)")
     ap.add_argument("--debug", action="store_true",
