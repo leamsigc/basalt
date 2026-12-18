@@ -23,13 +23,13 @@
 # only to /data and /tmp, so the image runs with a read-only root
 # (--read-only --tmpfs /tmp). See docs/platforms.md#container-image.
 #
-# Mounts:
-#   /data    basalt_config.json (v2; tools/migrations/config_v1_to_v2.py converts
-#            an older file), its totals file beside it and, since HOME is pinned
-#            there, the server's folder per model under ~/.cache/basalt: its
-#            engine log and, when the conversation disk tier is on, that tier.
-#            Writable by uid 1000.
-#   /models  the .basalt model files, read-only
+# Data layout:
+#   /data    basalt_config.json is baked into the image; HOME is pinned here, so
+#            the server's folder per model under ~/.cache/basalt holds the engine
+#            log and, when the conversation disk tier is on, that tier. Writable
+#            by uid 1000.
+#   /models  the .basalt model files, from the named volume filled by model-fetch,
+#            read-only
 
 ARG CUDA_TAG=13.4.3
 
@@ -95,6 +95,10 @@ RUN if getent passwd ubuntu >/dev/null; then userdel ubuntu && rm -rf /home/ubun
     && mkdir -p /data /models \
     && chown basalt:basalt /data
 
+# The deploy platform resolves relative bind mounts in its own filesystem, so
+# serve the config from the image instead of a host mount. No secret lives here.
+COPY --chown=basalt:basalt basalt-data/basalt_config.json /data/basalt_config.json
+
 ENV HOME=/data \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -102,10 +106,10 @@ ENV HOME=/data \
 
 USER 1000:1000
 
-# Serve the config from the /data mount, bound to 0.0.0.0 so a mapped port
-# reaches the server (loopback is the built-in default). Arguments given after
-# the image name follow the entrypoint, e.g. --api-key KEY. The served port is
-# server.port (8080) and the host mapping has to match it.
+# Serve the config baked into /data, bound to 0.0.0.0 so the proxy reaches the
+# server (loopback is the built-in default). Arguments given after the image name
+# follow the entrypoint, e.g. --api-key KEY. The served port is server.port (8080);
+# no host port mapping is needed behind a proxy.
 EXPOSE 8080
 
 ENTRYPOINT ["basalt", "serve", "--config", "/data/basalt_config.json", "--host", "0.0.0.0"]
