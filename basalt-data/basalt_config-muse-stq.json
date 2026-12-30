@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "models": [
+    {
+      "model": "/models/Muse-Glimmer-1.5-30B-STQ-3.50bpw-Attn4.00.basalt",
+      "alias": "Qwen4-35B-A3B-NVFP4.basalt",
+      "gpu": "0",
+      "max-running": 2,
+      "spec": 16,
+      "vision": "dynamic",
+      "reasoning-effort": "xhigh",
+      "temperature": 1.0,
+      "top-p": 0.95,
+      "top-k": 20,
+      "min-p": 0.0
+    }
+  ],
+  "engine": {
+    "max-context": 131072,
+    "kv": "int8",
+    "conversation-cache-mib": 6144,
+    "fit-max-tokens": true
+  },
+  "server": {
+    "port": 8080,
+    "allowed-host": [
+      "sa5ofjawgf1p1ncibwts5qji.62.238.92.182.sslip.io"
+    ]
+  }
+}
